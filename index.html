@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>+1</title>
+  <meta name="theme-color" content="#FFFFFF" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="+1" />
+  <meta name="mobile-web-app-capable" content="yes" />
+
+  <!-- PC 브라우저 정적 인라인 SVG 파비콘 (투명 배경 + 흰색 원형 +1) -->
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23FFFFFF' stroke='%23E5E7EB' stroke-width='2'/%3E%3Ctext x='50%25' y='52%25' dominant-baseline='central' text-anchor='middle' font-family='-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif' font-size='26' font-weight='600' fill='%231F2937' letter-spacing='-1'%3E%2B1%3C/text%3E%3C/svg%3E"
+  />
+  <!-- JS 오프스크린 캔버스로 주입될 PNG 아이콘 및 매니페스트 슬롯 -->
+  <link id="favicon-png" rel="icon" type="image/png" sizes="64x64" href="" />
+  <link id="apple-touch-icon" rel="apple-touch-icon" sizes="180x180" href="" />
+  <link id="dynamic-manifest" rel="manifest" href="" />
+
+  <style>
+    :root {
+      --bg-page: #FFFFFF;
+      --text-primary: #171717;
+      --text-secondary: #737373;
+      --text-muted: #A3A3A3;
+      --btn-bg: #FFFFFF;
+      --btn-bg-hover: #FAFAFA;
+      --btn-bg-active: #F5F5F5;
+      --btn-border: #EAEAEA;
+      --btn-border-hover: #DFDFDF;
+      --modal-border: #EBEBEB;
+      --surface-subtle: #FAFAFA;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* 메인 전체 화면 레이아웃 */
+    .app-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background-color: var(--bg-page);
+    }
+
+    /* 우측 상단 미니멀 설정 아이콘 버튼 */
+    .settings-trigger {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #D4D4D4;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .settings-trigger:hover {
+      color: #737373;
+      background-color: #FAFAFA;
+      border-color: #F0F0F0;
+    }
+
+    .settings-trigger:active {
+      background-color: #F5F5F5;
+    }
+
+    .settings-trigger:focus-visible {
+      outline: 2px solid #D4D4D4;
+      outline-offset: 2px;
+    }
+
+    /* 중앙 카운터 영역 */
+    .counter-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 44px;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    .count-display {
+      margin: 0;
+      font-size: clamp(3.5rem, 12vw, 6.25rem);
+      font-weight: 500;
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      word-break: break-all;
+      transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+
+    .count-display.bump {
+      transform: scale(1.045);
+    }
+
+    /* 화이트 톤 +1 버튼 */
+    .increment-btn {
+      width: 156px;
+      height: 156px;
+      border-radius: 50%;
+      border: 1px solid var(--btn-border);
+      background-color: var(--btn-bg);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 2rem;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow:
+        0 2px 6px rgba(0, 0, 0, 0.03),
+        0 10px 28px rgba(0, 0, 0, 0.04);
+      transition:
+        transform 0.1s cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+    }
+
+    .increment-btn:hover {
+      background-color: var(--btn-bg-hover);
+      border-color: var(--btn-border-hover);
+      box-shadow:
+        0 4px 10px rgba(0, 0, 0, 0.04),
+        0 14px 32px rgba(0, 0, 0, 0.05);
+    }
+
+    .increment-btn:active,
+    .increment-btn.is-pressed {
+      transform: scale(0.95);
+      background-color: var(--btn-bg-active);
+      border-color: #E2E2E2;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+    }
+
+    .increment-btn:focus-visible {
+      outline: 2px solid #D4D4D4;
+      outline-offset: 6px;
+    }
+
+    /* 설정 모달 백드롭 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.18s ease, visibility 0.18s ease;
+    }
+
+    .modal-backdrop.is-open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    /* 설정 모달 카드 */
+    .modal-card {
+      width: 100%;
+      max-width: 500px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background-color: #FFFFFF;
+      border: 1px solid var(--modal-border);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.07);
+      user-select: text;
+      -webkit-user-select: text;
+      transform: translateY(8px);
+      transition: transform 0.18s ease;
+    }
+
+    .modal-backdrop.is-open .modal-card {
+      transform: translateY(0);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .modal-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .modal-close:hover {
+      background-color: #F5F5F5;
+      color: var(--text-primary);
+    }
+
+    /* 상태 표시 바 */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background-color: var(--surface-subtle);
+      border: 1px solid #F0F0F0;
+      font-size: 0.825rem;
+      color: var(--text-secondary);
+      margin-bottom: 18px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: #D4D4D4;
+      flex-shrink: 0;
+    }
+
+    .status-dot.connected {
+      background-color: #22C55E;
+    }
+
+    .status-dot.syncing {
+      background-color: #A3A3A3;
+    }
+
+    .status-dot.error {
+      background-color: #EF4444;
+    }
+
+    /* 입력 영역 */
+    .field-group {
+      margin-bottom: 16px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    .text-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #E5E5E5;
+      background-color: #FFFFFF;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.85rem;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .text-input:focus {
+      border-color: #A3A3A3;
+    }
+
+    .text-input::placeholder {
+      color: #BDBDBD;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn-primary {
+      background-color: #171717;
+      border: 1px solid #171717;
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover {
+      background-color: #333333;
+      border-color: #333333;
+    }
+
+    .btn-secondary {
+      background-color: #FFFFFF;
+      border: 1px solid #E5E5E5;
+      color: var(--text-secondary);
+    }
+
+    .btn-secondary:hover {
+      background-color: #FAFAFA;
+      color: var(--text-primary);
+    }
+
+    .divider {
+      height: 1px;
+      background-color: #F0F0F0;
+      margin: 20px 0;
+    }
+
+    /* Code.gs 안내 섹션 */
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .section-title {
+      font-size: 0.825rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .copy-btn {
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid #E5E5E5;
+      background-color: #FFFFFF;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      background-color: #FAFAFA;
+      color: var(--text-primary);
+    }
+
+    .code-box {
+      margin: 0 0 14px 0;
+      padding: 12px;
+      border-radius: 10px;
+      background-color: var(--surface-subtle);
+      border: 1px solid #EFEFEF;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.75rem;
+      line-height: 1.5;
+      color: #404040;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    .steps-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.78rem;
+      line-height: 1.65;
+      color: var(--text-secondary);
+    }
+
+    .steps-list li + li {
+      margin-top: 4px;
+    }
+
+    @media (max-width: 480px) {
+      .counter-stage {
+        gap: 36px;
+      }
+      .increment-btn {
+        width: 144px;
+        height: 144px;
+        font-size: 1.85rem;
+      }
+      .modal-card {
+        padding: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-container">
+    <!-- 우측 상단 미니멀 설정 버튼 -->
+    <button
+      id="settings-btn"
+      class="settings-trigger"
+      type="button"
+      aria-label="실시간 연동 설정"
+      title="설정"
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+    </button>
+
+    <!-- 중앙 카운터 본체 -->
+    <section class="counter-stage" aria-label="카운터">
+      <div id="count-display" class="count-display" aria-live="polite">0</div>
+      <button id="increment-btn" class="increment-btn" type="button" aria-label="1 증가">+1</button>
+    </section>
+  </main>
+
+  <!-- Google Apps Script 연동 설정 모달 -->
+  <div id="settings-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-title" class="modal-title">실시간 공유 설정</h2>
+        <button id="modal-close-btn" class="modal-close" type="button" aria-label="닫기">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="status-bar">
+        <span id="status-dot" class="status-dot"></span>
+        <span id="status-text">로컬 모드 (이 기기에만 저장)</span>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="gas-url-input">Google Apps Script 웹 앱 URL</label>
+        <input
+          id="gas-url-input"
+          class="text-input"
+          type="url"
+          placeholder="https://script.google.com/macros/s/.../exec"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <div class="action-row">
+          <button id="save-url-btn" class="btn btn-primary" type="button">저장 및 연결</button>
+          <button id="reset-url-btn" class="btn btn-secondary" type="button">연결 해제</button>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="section-header">
+        <span class="section-title">Apps Script 코드 (Code.gs)</span>
+        <button id="copy-code-btn" class="copy-btn" type="button">코드 복사</button>
+      </div>
+
+      <pre id="gas-code-template" class="code-box"></pre>
+
+      <ol class="steps-list">
+        <li>Google Apps Script에서 새 프로젝트를 만들고 위 코드를 붙여넣어 저장합니다.</li>
+        <li>우측 상단 <strong>배포 &gt; 새 배포</strong>를 누르고 유형을 <strong>웹 앱</strong>으로 선택합니다.</li>
+        <li>실행 주체는 <strong>나</strong>, 액세스 권한은 <strong>모든 사용자</strong>로 설정해 배포합니다.</li>
+        <li>생성된 웹 앱 URL을 위 입력창에 붙여넣고 <strong>저장 및 연결</strong>을 누릅니다.</li>
+      </ol>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // =========================================================================
+      // 1. 안전한 스토리지 헬퍼 (샌드박스 iframe SecurityError 방지)
+      // =========================================================================
+      var memoryStorage = {};
+      var STORAGE_KEYS = {
+        COUNT: "minimal_counter_local_count_v1",
+        GAS_URL: "minimal_counter_gas_url_v1"
+      };
+
+      function safeGetItem(key) {
+        try {
+          return window.localStorage.getItem(key);
+        } catch (e) {
+          return Object.prototype.hasOwnProperty.call(memoryStorage, key)
+            ? memoryStorage[key]
+            : null;
+        }
+      }
+
+      function safeSetItem(key, value) {
+        memoryStorage[key] = String(value);
+        try {
+          window.localStorage.setItem(key, String(value));
+        } catch (e) {
+          // 샌드박스 환경에서는 인메모리 폴백 사용
+        }
+      }
+
+      function safeRemoveItem(key) {
+        delete memoryStorage[key];
+        try {
+          window.localStorage.removeItem(key);
+        } catch (e) {
+          // 무시
+        }
+      }
+
+      // =========================================================================
+      // 2. 투명 원형 누끼 아이콘 및 Web App Manifest 동적 생성
+      // =========================================================================
+      function generateDynamicIcons() {
+        try {
+          function drawTransparentCircleIcon(size) {
+            var canvas = document.createElement("canvas");
+            canvas.width = size;
+            canvas.height = size;
+            var ctx = canvas.getContext("2d");
+            if (!ctx) return "";
+
+            // 바깥 배경을 100% 투명하게 초기화 (누끼)
+            ctx.clearRect(0, 0, size, size);
+
+            var center = size / 2;
+            var radius = size * 0.46;
+
+            ctx.beginPath();
+            ctx.arc(center, center, radius, 0, Math.PI * 2);
+            ctx.closePath();
+
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fill();
+
+            ctx.lineWidth = Math.max(1, size * 0.025);
+            ctx.strokeStyle = "#E5E7EB";
+            ctx.stroke();
+
+            ctx.fillStyle = "#1F2937";
+            ctx.font = "600 " + Math.round(size * 0.4) + "px -apple-system, BlinkMacSystemFont, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("+1", center, center + size * 0.02);
+
+            return canvas.toDataURL("image/png");
+          }
+
+          function drawFullBleedWhiteIcon(size, fontScale) {
+            var canvas = document.createElement("canvas");
+            canvas.width = size;
+            canvas.height = size;
+            var ctx = canvas.getContext("2d");
+            if (!ctx) return "";
+
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fillRect(0, 0, size, size);
+
+            var center = size / 2;
+            ctx.fillStyle = "#1F2937";
+            ctx.font = "600 " + Math.round(size * fontScale) + "px -apple-system, BlinkMacSystemFont, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("+1", center, center + size * 0.02);
+
+            return canvas.toDataURL("image/png");
+          }
+
+          var favicon64 = drawTransparentCircleIcon(64);
+          var faviconLink = document.getElementById("favicon-png");
+          if (faviconLink && favicon64) {
+            faviconLink.href = favicon64;
+          }
+
+          var appleIcon180 = drawFullBleedWhiteIcon(180, 0.42);
+          var appleLink = document.getElementById("apple-touch-icon");
+          if (appleLink && appleIcon180) {
+            appleLink.href = appleIcon180;
+          }
+
+          var icon192Any = drawTransparentCircleIcon(192);
+          var icon512Any = drawTransparentCircleIcon(512);
+          var icon512Maskable = drawFullBleedWhiteIcon(512, 0.34);
+
+          if (icon192Any && icon512Any && icon512Maskable) {
+            var manifest = {
+              name: "+1",
+              short_name: "+1",
+              display: "standalone",
+              background_color: "#FFFFFF",
+              theme_color: "#FFFFFF",
+              icons: [
+                {
+                  src: icon192Any,
+                  sizes: "192x192",
+                  type: "image/png",
+                  purpose: "any"
+                },
+                {
+                  src: icon512Any,
+                  sizes: "512x512",
+                  type: "image/png",
+                  purpose: "any"
+                },
+                {
+                  src: icon512Maskable,
+                  sizes: "512x512",
+                  type: "image/png",
+                  purpose: "maskable"
+                }
+              ]
+            };
+
+            var manifestLink = document.getElementById("dynamic-manifest");
+            if (manifestLink) {
+              manifestLink.href =
+                "data:application/manifest+json;charset=utf-8," +
+                encodeURIComponent(JSON.stringify(manifest));
+            }
+          }
+        } catch (e) {
+          // 캔버스 미지원 환경에서는 정적 SVG 파비콘으로 안전하게 동작
+        }
+      }
+
+      generateDynamicIcons();
+
+      // =========================================================================
+      // 3. Google Apps Script 백엔드 템플릿
+      // =========================================================================
+      var GAS_CODE_TEMPLATE = [
+        "function doGet() {",
+        "  var props = PropertiesService.getScriptProperties();",
+        "  var count = Number(props.getProperty('COUNT') || '0');",
+        "  return ContentService.createTextOutput(JSON.stringify({ count: count }))",
+        "    .setMimeType(ContentService.MimeType.JSON);",
+        "}",
+        "",
+        "function doPost(e) {",
+        "  var lock = LockService.getScriptLock();",
+        "  lock.waitLock(10000);",
+        "  try {",
+        "    var delta = 1;",
+        "    if (e && e.postData && e.postData.contents) {",
+        "      var payload = JSON.parse(e.postData.contents);",
+        "      if (typeof payload.delta === 'number' && payload.delta > 0) {",
+        "        delta = Math.floor(payload.delta);",
+        "      }",
+        "    }",
+        "    var props = PropertiesService.getScriptProperties();",
+        "    var current = Number(props.getProperty('COUNT') || '0');",
+        "    var next = current + delta;",
+        "    props.setProperty('COUNT', String(next));",
+        "    return ContentService.createTextOutput(JSON.stringify({ count: next }))",
+        "      .setMimeType(ContentService.MimeType.JSON);",
+        "  } catch (err) {",
+        "    return ContentService.createTextOutput(JSON.stringify({ error: String(err) }))",
+        "      .setMimeType(ContentService.MimeType.JSON);",
+        "  } finally {",
+        "    lock.releaseLock();",
+        "  }",
+        "}"
+      ].join("\n");
+
+      // =========================================================================
+      // 4. DOM 참조 및 상태 변수
+      // =========================================================================
+      var countDisplayEl = document.getElementById("count-display");
+      var incrementBtnEl = document.getElementById("increment-btn");
+      var settingsBtnEl = document.getElementById("settings-btn");
+      var settingsModalEl = document.getElementById("settings-modal");
+      var modalCloseBtnEl = document.getElementById("modal-close-btn");
+      var gasUrlInputEl = document.getElementById("gas-url-input");
+      var saveUrlBtnEl = document.getElementById("save-url-btn");
+      var resetUrlBtnEl = document.getElementById("reset-url-btn");
+      var statusDotEl = document.getElementById("status-dot");
+      var statusTextEl = document.getElementById("status-text");
+      var gasCodeEl = document.getElementById("gas-code-template");
+      var copyCodeBtnEl = document.getElementById("copy-code-btn");
+
+      gasCodeEl.textContent = GAS_CODE_TEMPLATE;
+
+      var serverCount = 0;
+      var pendingDelta = 0;
+      var inFlightDelta = 0;
+      var isPosting = false;
+      var debounceTimer = null;
+      var pollTimer = null;
+      var bumpTimer = null;
+      var copyFeedbackTimer = null;
+
+      function getGasUrl() {
+        var raw = safeGetItem(STORAGE_KEYS.GAS_URL);
+        return raw ? raw.trim() : "";
+      }
+
+      function readLocalCount() {
+        var raw = safeGetItem(STORAGE_KEYS.COUNT);
+        var parsed = parseInt(raw, 10);
+        return isNaN(parsed) || parsed < 0 ? 0 : parsed;
+      }
+
+      function writeLocalCount(val) {
+        safeSetItem(STORAGE_KEYS.COUNT, String(Math.max(0, Math.floor(val))));
+      }
+
+      function getDisplayedCount() {
+        return serverCount + inFlightDelta + pendingDelta;
+      }
+
+      function renderCount(animate) {
+        countDisplayEl.textContent = getDisplayedCount().toLocaleString("ko-KR");
+        if (animate) {
+          countDisplayEl.classList.remove("bump");
+          void countDisplayEl.offsetWidth;
+          countDisplayEl.classList.add("bump");
+          clearTimeout(bumpTimer);
+          bumpTimer = setTimeout(function () {
+            countDisplayEl.classList.remove("bump");
+          }, 120);
+        }
+      }
+
+      function setStatus(type, message) {
+        statusDotEl.className = "status-dot";
+        if (type === "connected") {
+          statusDotEl.classList.add("connected");
+        } else if (type === "syncing") {
+          statusDotEl.classList.add("syncing");
+        } else if (type === "error") {
+          statusDotEl.classList.add("error");
+        }
+        statusTextEl.textContent = message;
+      }
+
+      // =========================================================================
+      // 5. 실시간 동기화 (Google Apps Script GET / POST)
+      // =========================================================================
+      function fetchServerCount() {
+        var url = getGasUrl();
+        if (!url) return Promise.resolve();
+        if (isPosting || pendingDelta > 0) return Promise.resolve();
+
+        var cacheBustedUrl = url + (url.indexOf("?") !== -1 ? "&" : "?") + "t=" + Date.now();
+        return fetch(cacheBustedUrl, {
+          method: "GET",
+          mode: "cors",
+          redirect: "follow"
+        })
+          .then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+          })
+          .then(function (data) {
+            if (data && typeof data.count === "number" && !isNaN(data.count)) {
+              // 로컬 미동기화 클릭이 있는 경우 숫자가 내려가지 않도록 보호
+              if (!isPosting && pendingDelta === 0) {
+                serverCount = data.count;
+                renderCount(false);
+              }
+              setStatus("connected", "실시간 연동 중");
+            } else {
+              throw new Error("응답 형식 오류");
+            }
+          })
+          .catch(function () {
+            setStatus("error", "연결 오류 (URL 및 배포 권한을 확인해 주세요)");
+          });
+      }
+
+      function flushPendingDelta() {
+        var url = getGasUrl();
+        if (!url || isPosting || pendingDelta <= 0) return;
+
+        isPosting = true;
+        inFlightDelta = pendingDelta;
+        pendingDelta = 0;
+
+        fetch(url, {
+          method: "POST",
+          mode: "cors",
+          redirect: "follow",
+          headers: {
+            "Content-Type": "text/plain;charset=utf-8"
+          },
+          body: JSON.stringify({ delta: inFlightDelta })
+        })
+          .then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+          })
+          .then(function (data) {
+            if (data && typeof data.count === "number" && !isNaN(data.count)) {
+              serverCount = data.count;
+              inFlightDelta = 0;
+              renderCount(false);
+              setStatus("connected", "실시간 연동 중");
+            } else {
+              throw new Error("응답 형식 오류");
+            }
+          })
+          .catch(function () {
+            // 전송 실패 시 미전송분을 복구하여 로컬 표시 유지
+            pendingDelta += inFlightDelta;
+            inFlightDelta = 0;
+            setStatus("error", "동기화 실패 (네트워크 또는 배포 설정 확인)");
+          })
+          .finally(function () {
+            isPosting = false;
+            if (pendingDelta > 0 && getGasUrl()) {
+              scheduleFlush();
+            }
+          });
+      }
+
+      function scheduleFlush() {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(flushPendingDelta, 350);
+      }
+
+      function startPolling() {
+        stopPolling();
+        if (!getGasUrl()) return;
+        pollTimer = setInterval(function () {
+          if (!document.hidden && !isPosting && pendingDelta === 0) {
+            fetchServerCount();
+          }
+        }, 3000);
+      }
+
+      function stopPolling() {
+        if (pollTimer !== null) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      }
+
+      // =========================================================================
+      // 6. 카운트 증가 및 인터랙션
+      // =========================================================================
+      function handleIncrement() {
+        var url = getGasUrl();
+        if (url) {
+          pendingDelta += 1;
+          renderCount(true);
+          scheduleFlush();
+        } else {
+          serverCount += 1;
+          writeLocalCount(serverCount);
+          renderCount(true);
+        }
+      }
+
+      incrementBtnEl.addEventListener("click", handleIncrement);
+
+      // 키보드 Space / Enter 지원 (모달이 닫혀 있을 때만)
+      document.addEventListener("keydown", function (e) {
+        var isModalOpen = settingsModalEl.classList.contains("is-open");
+        if (isModalOpen) {
+          if (e.key === "Escape") {
+            closeModal();
+          }
+          return;
+        }
+
+        if (e.key === " " || e.key === "Enter") {
+          // 설정 버튼에 포커스가 있을 때는 기본 동작 유지
+          if (document.activeElement === settingsBtnEl) return;
+          e.preventDefault();
+          incrementBtnEl.classList.add("is-pressed");
+          handleIncrement();
+        }
+      });
+
+      document.addEventListener("keyup", function (e) {
+        if (e.key === " " || e.key === "Enter") {
+          incrementBtnEl.classList.remove("is-pressed");
+        }
+      });
+
+      // 탭이 다시 활성화되면 최신 카운트 동기화
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden && getGasUrl() && !isPosting && pendingDelta === 0) {
+          fetchServerCount();
+        }
+      });
+
+      // =========================================================================
+      // 7. 설정 모달 및 클립보드 복사
+      // =========================================================================
+      function openModal() {
+        gasUrlInputEl.value = getGasUrl();
+        settingsModalEl.classList.add("is-open");
+      }
+
+      function closeModal() {
+        settingsModalEl.classList.remove("is-open");
+      }
+
+      settingsBtnEl.addEventListener("click", openModal);
+      modalCloseBtnEl.addEventListener("click", closeModal);
+
+      settingsModalEl.addEventListener("click", function (e) {
+        if (e.target === settingsModalEl) {
+          closeModal();
+        }
+      });
+
+      saveUrlBtnEl.addEventListener("click", function () {
+        var nextUrl = gasUrlInputEl.value.trim();
+        if (!nextUrl) {
+          setStatus("error", "URL을 입력해 주세요");
+          return;
+        }
+        if (nextUrl.indexOf("https://") !== 0 && nextUrl.indexOf("http://") !== 0) {
+          setStatus("error", "올바른 웹 앱 URL(https://...)을 입력해 주세요");
+          return;
+        }
+
+        clearTimeout(debounceTimer);
+        pendingDelta = 0;
+        inFlightDelta = 0;
+        safeSetItem(STORAGE_KEYS.GAS_URL, nextUrl);
+        setStatus("syncing", "연결 확인 중...");
+        fetchServerCount().then(function () {
+          startPolling();
+        });
+      });
+
+      resetUrlBtnEl.addEventListener("click", function () {
+        clearTimeout(debounceTimer);
+        stopPolling();
+        pendingDelta = 0;
+        inFlightDelta = 0;
+        safeRemoveItem(STORAGE_KEYS.GAS_URL);
+        gasUrlInputEl.value = "";
+        serverCount = readLocalCount();
+        renderCount(false);
+        setStatus("local", "로컬 모드 (이 기기에만 저장)");
+      });
+
+      function fallbackCopyText(text) {
+        var textarea = document.createElement("textarea");
+        textarea.value = text;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.top = "-9999px";
+        textarea.style.left = "-9999px";
+        document.body.appendChild(textarea);
+        textarea.select();
+        var succeeded = false;
+        try {
+          succeeded = document.execCommand("copy");
+        } catch (e) {
+          succeeded = false;
+        }
+        document.body.removeChild(textarea);
+        return succeeded;
+      }
+
+      function showCopyFeedback(label) {
+        copyCodeBtnEl.textContent = label;
+        clearTimeout(copyFeedbackTimer);
+        copyFeedbackTimer = setTimeout(function () {
+          copyCodeBtnEl.textContent = "코드 복사";
+        }, 1800);
+      }
+
+      copyCodeBtnEl.addEventListener("click", function () {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard
+            .writeText(GAS_CODE_TEMPLATE)
+            .then(function () {
+              showCopyFeedback("복사됨");
+            })
+            .catch(function () {
+              showCopyFeedback(fallbackCopyText(GAS_CODE_TEMPLATE) ? "복사됨" : "복사 실패");
+            });
+        } else {
+          showCopyFeedback(fallbackCopyText(GAS_CODE_TEMPLATE) ? "복사됨" : "복사 실패");
+        }
+      });
+
+      // =========================================================================
+      // 8. 초기화
+      // =========================================================================
+      function init() {
+        var url = getGasUrl();
+        if (url) {
+          setStatus("syncing", "연결 확인 중...");
+          fetchServerCount().then(function () {
+            startPolling();
+          });
+        } else {
+          serverCount = readLocalCount();
+          renderCount(false);
+          setStatus("local", "로컬 모드 (이 기기에만 저장)");
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
